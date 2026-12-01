@@ -1,11 +1,14 @@
 import os
-
-from flask import Flask
-
+import json
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+from flaskr.db import get_db
 
 def create_app(test_config=None):
     # create and configure the app
     app = Flask(__name__, instance_relative_config=True)
+    CORS(app)
+
     app.config.from_mapping(
         SECRET_KEY='dev',
         DATABASE=os.path.join(app.instance_path, 'flaskr.sqlite'),
@@ -28,5 +31,30 @@ def create_app(test_config=None):
     @app.route('/hello')
     def hello():
         return 'Hello, World!'
+
+    @app.route('/items', methods=['GET'])
+    def get_items():
+        db = get_db()
+        items = db.execute(
+            'select i.id, name, description from item i'
+        ).fetchall()
+        return json.dumps([dict(row) for row in items], indent=4)
+
+    @app.route('/items/create', methods=['POST'])
+    def create_item():
+        data = request.get_json()
+        name = data.get('name')
+        description = data.get('description')
+
+        if not name:
+            return jsonify({"error": "Name is required."}), 400
+
+        db = get_db()
+        db.execute(
+            'INSERT INTO item (name, description) VALUES (?, ?)',
+            (name, description)
+        )
+        db.commit()
+        return jsonify({"message": "Item created successfully."}), 201
 
     return app
