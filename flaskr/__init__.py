@@ -27,11 +27,6 @@ def create_app(test_config=None):
     from . import db
     db.init_app(app)
 
-    # a simple page that says hello
-    @app.route('/hello')
-    def hello():
-        return 'Hello, World!'
-
     @app.route('/items', methods=['GET'])
     def get_items():
         db = get_db()
@@ -56,5 +51,29 @@ def create_app(test_config=None):
         )
         db.commit()
         return jsonify({"message": "Item created successfully."}), 201
+
+    @app.route('/items/<int:item_id>', methods=['PUT'])
+    def update_item(item_id):
+        data = request.get_json()
+        name = data.get('name')
+        description = data.get('description')
+
+        if not name:
+            return jsonify({"error": "Name is required."}), 400
+
+        db = get_db()
+        db.execute(
+            'UPDATE item SET name = ?, description = ? WHERE id = ?',
+            (name, description, item_id)
+        )
+        db.commit()
+        return jsonify({"message": "Item updated successfully."}), 200
+
+    @app.route('/items/<int:item_id>', methods=['DELETE'])
+    def delete_item(item_id):
+        db = get_db()
+        db.execute('DELETE FROM item WHERE id = ?', (item_id,))
+        db.commit()
+        return jsonify({"message": "Item deleted successfully."}), 200
 
     return app
